@@ -5200,3 +5200,795 @@ summary.privacy-head {
     padding-top: 28px;
   }
 }
+
+/* ============================================================
+   Rounded corners 圆滑角
+   ============================================================ */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --radius-card: 18px;
+  --radius-control: 11px;
+  --radius-chip: 9px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* desk objects & paper cards */
+.today-card,
+.today-sheet-back {
+  border-radius: 20px;
+}
+
+.today-pile-tab {
+  border-radius: 9px;
+}
+
+.desk-note {
+  border-radius: 14px;
+}
+
+.desk-note .desk-sticker,
+.desk-sticker {
+  border-radius: 8px;
+}
+
+.desk-status-chip {
+  border-radius: 10px;
+}
+
+.desk-setting-stamp {
+  border-radius: 9px;
+}
+
+.desk-folder-tab {
+  border-radius: 10px 10px 0 0;
+}
+
+.desk-folder-paper {
+  border-radius: 10px;
+}
+
+.desk-folder-body {
+  border-radius: 16px;
+  clip-path: none;
+}
+
+.desk-press-feed {
+  border-radius: 10px;
+}
+
+.desk-press-body {
+  border-radius: 16px;
+}
+
+.desk-press-slot {
+  border-radius: 7px;
+}
+
+.desk-press-card {
+  border-radius: 8px;
+}
+
+.desk-press-stamps span {
+  border-radius: 7px;
+}
+
+.layer-tab {
+  border-radius: 10px 14px 14px 10px;
+}
+
+/* focus overlay */
+.focus-close {
+  border-radius: 12px;
+}
+
+.focus-btn {
+  border-radius: 12px;
+}
+
+/* shared surfaces */
+.card,
+.card-soft,
+.bank-controls,
+.bank-group,
+.bank-empty,
+.note-card,
+.kp-card,
+.account-card,
+.settings-card,
+.privacy-card,
+details.privacy-card,
+.about-card,
+.review-finish {
+  border-radius: var(--radius-card);
+}
+
+.bank-group {
+  overflow: hidden;
+}
+
+.bank-group-head,
+.bank-row {
+  border-radius: 0;
+}
+
+.btn,
+.btn-danger,
+.btn-ghost-danger,
+.btn-sm,
+.bank-start-btn,
+.bank-select-all,
+.export-submit,
+.auth-submit,
+.account-actions .btn,
+.settings-actions .btn,
+.data-actions .btn,
+.danger-zone .btn,
+.finish-actions .btn,
+.review-finish .btn {
+  border-radius: var(--radius-control);
+}
+
+.btn-sm {
+  border-radius: var(--radius-chip);
+}
+
+.icon-btn,
+.sheet-head .icon-btn,
+.review-top .icon-btn,
+.kp-head .icon-btn,
+.overview-close {
+  border-radius: 10px;
+}
+
+.input,
+.textarea,
+.select,
+.bank-search-input,
+.bank-kp-select,
+.answer-input,
+.answer-textarea {
+  border-radius: var(--radius-control);
+}
+
+.input-action,
+.bank-search-clear {
+  border-radius: 8px;
+}
+
+.segmented,
+.stepper {
+  border-radius: var(--radius-control);
+}
+
+.segmented-item,
+.stepper-btn,
+.segmented-compact .segmented-item {
+  border-radius: 8px;
+}
+
+.bank-chip,
+.preset-chip,
+.paste-toggle {
+  border-radius: 10px;
+}
+
+.bank-chip-count {
+  border-radius: 6px;
+}
+
+.soft-badge,
+.soft-tag,
+.bank-row .type-pill,
+.bank-row .soft-tag,
+.type-pill,
+.type-mark,
+.card-topline .soft-tag,
+.option-letter,
+.rate-key,
+.kp-expand-count {
+  border-radius: 6px;
+}
+
+.bank-search-clear,
+.kp-expand {
+  border-radius: 8px;
+}
+
+.bank-check,
+.check-box,
+.option-mark,
+.option-state {
+  border-radius: 6px;
+}
+
+.bank-empty .empty-icon,
+.empty-icon,
+.doc-preview,
+.file-badge,
+.notice-icon,
+.notice-action,
+.result-icon,
+.format-icon,
+.privacy-icon,
+.set-row-icon {
+  border-radius: 9px;
+}
+
+.dropzone {
+  border-radius: 16px;
+}
+
+.drop-icon {
+  border-radius: 12px;
+}
+
+.paste-panel,
+.notice,
+.inline-check-card,
+.check-chip,
+.format-option,
+.export-summary,
+.auth-config-hint,
+.form-error,
+.set-current,
+.task-notes,
+.count-cell,
+.result-banner,
+.explain-block,
+.summary-block,
+.answer-box,
+.know-panel {
+  border-radius: 12px;
+}
+
+.set-current {
+  border-radius: 16px;
+}
+
+.doc-item,
+.set-row,
+.know-panel,
+.explain-block,
+.summary-block,
+.answer-box {
+  border-radius: 12px;
+}
+
+.doc-item {
+  border-radius: var(--radius-control);
+}
+
+.note-index,
+.kp-number,
+.about-mark,
+.finish-mark,
+.account-note,
+.account-sync,
+.test-result {
+  border-radius: 10px;
+}
+
+.about-mark {
+  border-radius: 13px;
+}
+
+.finish-mark {
+  border-radius: 14px;
+}
+
+.key-chip,
+.know-key-row .key-chip {
+  border-radius: 7px;
+}
+
+.review-card,
+.review-layer {
+  border-radius: 20px;
+}
+
+.review-reveal-btn,
+.rate-btn,
+.option-list-judge .option-btn {
+  border-radius: 12px;
+}
+
+.review-finish {
+  border-radius: 22px;
+}
+
+.finish-stat {
+  border-radius: 11px;
+}
+
+.review-progress,
+.review-progress span {
+  border-radius: 99px;
+}
+
+.modal-backdrop .sheet,
+.modal-backdrop .sheet-wide {
+  border-radius: 22px;
+}
+
+.task-pill {
+  border-radius: 16px;
+}
+
+.task-pill-icon {
+  border-radius: 10px;
+}
+
+.toast {
+  border-radius: 14px;
+}
+
+.boot-mark {
+  border-radius: 16px 16px 28px 16px;
+}
+
+/* overview */
+.ov-card,
+.ov-back {
+  border-radius: 14px;
+}
+
+.ov-zone.is-active .ov-card,
+.ov-zone.is-active .ov-back,
+.ov-zone-add .ov-card {
+  border-radius: 16px;
+}
+
+.ov-today {
+  border-radius: 8px;
+}
+
+.ov-drawer {
+  border-radius: 13px;
+}
+
+.ov-zone-add .ov-card {
+  overflow: hidden;
+}
+
+/* ============================================================
+   iPhone 16 Pro Max & safe-area adaptation
+   ============================================================ */
+
+.desk-shell,
+.desk-content {
+  min-height: 100dvh;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --desk-ruler-h: calc(44px + var(--safe-top));
+  }
+
+  .desk-ruler {
+    height: var(--desk-ruler-h);
+    padding-top: var(--safe-top);
+    background: linear-gradient(180deg, rgba(228, 235, 243, 0.95), rgba(222, 231, 241, 0.84));
+  }
+
+  .desk-ruler::after {
+    bottom: 0;
+  }
+
+  .desk-ruler-track {
+    height: 44px;
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(30px, env(safe-area-inset-right, 0px));
+  }
+
+  .ruler-overview {
+    top: var(--safe-top);
+    right: max(6px, env(safe-area-inset-right, 0px));
+    height: 44px;
+  }
+
+  .desk-content {
+    padding-top: var(--desk-ruler-h);
+  }
+
+  .today-desk {
+    min-height: calc(100dvh - var(--desk-ruler-h));
+    padding-top: 10px;
+    padding-bottom: calc(64px + var(--safe-bottom));
+  }
+
+  .desk-layer-tabs {
+    left: max(10px, env(safe-area-inset-left, 0px));
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: calc(8px + var(--safe-bottom));
+    border-radius: 16px;
+    padding: 5px 6px;
+  }
+
+  .layer-tab {
+    height: 38px;
+    border: none;
+    border-bottom: none;
+    border-radius: 11px;
+    font-size: 11.5px;
+  }
+
+  .layer-tab.is-active {
+    border-left-color: transparent;
+    border-bottom-color: transparent;
+    background: rgba(20, 54, 242, 0.1);
+    color: var(--accent);
+  }
+
+  .layer-tab-settings {
+    display: inline-flex;
+  }
+
+  .mobile-desk-hint {
+    bottom: calc(62px + var(--safe-bottom));
+  }
+
+  .today-desk {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .today-stack {
+    height: clamp(430px, calc(100dvh - var(--desk-ruler-h) - var(--safe-bottom) - 318px), 492px);
+  }
+
+  .page-wrap,
+  .desk-shell .desk-layer.page-wrap {
+    padding-bottom: calc(var(--desk-bottom-h) + var(--safe-bottom) + 10px);
+  }
+
+  .task-pill {
+    bottom: calc(76px + var(--safe-bottom));
+  }
+
+  .toast-wrap {
+    top: calc(10px + var(--safe-top));
+  }
+
+  .sheet,
+  .sheet-wide,
+  .modal-backdrop .sheet,
+  .modal-backdrop .sheet-wide {
+    border-radius: 26px 26px 0 0;
+  }
+
+  .overview-head {
+    height: calc(44px + var(--safe-top));
+    padding-top: var(--safe-top);
+  }
+
+  .overview-table {
+    top: calc(92px + var(--safe-top));
+  }
+
+  .overview-drawers {
+    padding-bottom: calc(10px + var(--safe-bottom));
+  }
+
+  .focus-close {
+    top: calc(14px + var(--safe-top));
+    right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  .focus-stage {
+    padding-top: calc(30px + var(--safe-top));
+    padding-bottom: calc(30px + var(--safe-bottom));
+  }
+
+  .focus-footnote {
+    white-space: normal;
+    line-height: 1.6;
+    max-width: 280px;
+  }
+}
+
+/* Large phones: iPhone 16 Pro Max (440 x 956) and similar */
+@media (max-width: 900px) and (min-width: 420px) {
+  .today-desk {
+    max-width: 520px;
+    padding-left: 20px;
+    padding-right: 20px;
+    column-gap: 16px;
+  }
+
+  .today-stack {
+    max-width: 384px;
+    height: clamp(448px, calc(100dvh - 508px), 536px);
+    margin-top: 12px;
+  }
+
+  .today-card {
+    padding: 30px 25px 0;
+  }
+
+  .today-pile-tab {
+    height: 24px;
+    padding: 0 10px;
+    font-size: 7.5px;
+  }
+
+  .today-ribbon {
+    right: 24px;
+    width: 27px;
+    height: 76px;
+  }
+
+  .today-meta {
+    padding-right: 42px;
+    gap: 16px;
+    font-size: 10px;
+  }
+
+  .today-title-btn {
+    margin-top: 17px;
+  }
+
+  .today-title {
+    font-size: 58px;
+  }
+
+  .today-title.is-mid {
+    font-size: 45px;
+  }
+
+  .today-title.is-long {
+    font-size: 30px;
+  }
+
+  .today-hairline {
+    margin-top: 14px;
+  }
+
+  .today-where {
+    margin-top: 13px;
+    font-size: 15px;
+  }
+
+  .today-question {
+    margin-top: 20px;
+  }
+
+  .today-q-meta {
+    font-size: 8px;
+  }
+
+  .today-q-stem {
+    margin-top: 9px;
+    font-size: 19.5px;
+    line-height: 1.6;
+  }
+
+  .today-question-empty .today-q-stem {
+    font-size: 19px;
+  }
+
+  .today-card-actions {
+    margin-top: 20px;
+    gap: 8px 20px;
+  }
+
+  .today-flip-link {
+    font-size: 16.5px;
+  }
+
+  .today-text-action {
+    font-size: 12.5px;
+  }
+
+  .today-fold {
+    width: 38px;
+    height: 38px;
+  }
+
+  .desk-status-chip {
+    height: 25px;
+    padding: 0 9px;
+    font-size: 8px;
+  }
+
+  .today-timer-cell {
+    margin-top: -50px;
+  }
+
+  .focus-dial-wrap {
+    width: 94px;
+  }
+
+  .focus-dial {
+    width: 92px;
+    height: 92px;
+  }
+
+  .focus-dial-time {
+    font-size: 19px;
+  }
+
+  .focus-dial-play {
+    border-top-width: 5px;
+    border-bottom-width: 5px;
+    border-left-width: 8px;
+  }
+
+  .desk-note {
+    max-width: 184px;
+    min-height: 128px;
+    margin-top: 10px;
+    padding: 18px 14px 10px;
+  }
+
+  .desk-note-clip {
+    top: -12px;
+    right: 22px;
+    width: 13px;
+    height: 34px;
+  }
+
+  .desk-note-kicker {
+    padding-right: 20px;
+    font-size: 6.2px;
+  }
+
+  .desk-note-title {
+    margin-top: 9px;
+    font-size: 17px;
+  }
+
+  .desk-note-body {
+    margin-top: 6px;
+    font-size: 10.5px;
+    line-height: 1.6;
+    -webkit-line-clamp: 2;
+  }
+
+  .today-right {
+    max-width: 184px;
+    margin-top: 10px;
+  }
+
+  .desk-press {
+    height: 126px;
+  }
+
+  .desk-press-feed {
+    left: 42px;
+    width: 90px;
+    height: 36px;
+  }
+
+  .desk-press-body {
+    top: 17px;
+    height: 104px;
+    padding: 10px 11px 9px;
+    border-radius: 16px;
+  }
+
+  .desk-press-title strong {
+    font-size: 13.5px;
+  }
+
+  .desk-press-led {
+    width: 6px;
+    height: 6px;
+  }
+
+  .desk-press-slot {
+    height: 14px;
+    margin-top: 8px;
+  }
+
+  .desk-press-card {
+    right: 9px;
+    top: 35px;
+    width: 98px;
+    height: 42px;
+    padding: 6px 8px;
+  }
+
+  .desk-press-card span {
+    font-size: 5.5px;
+  }
+
+  .desk-press-card b {
+    margin-top: 3px;
+    font-size: 9.5px;
+  }
+
+  .desk-press-card i {
+    margin-top: 4px;
+  }
+
+  .desk-press-stamps {
+    left: 10px;
+    bottom: 9px;
+    gap: 4px;
+  }
+
+  .desk-press-stamps span {
+    width: 32px;
+    height: 20px;
+    font-size: 8px;
+  }
+
+  .layer-tab {
+    height: 38px;
+    font-size: 12px;
+  }
+
+  .mobile-desk-hint {
+    font-size: 9.5px;
+  }
+
+  .ov-zone {
+    width: 152px;
+  }
+
+  .ov-stack {
+    height: 196px;
+  }
+
+  .ov-back,
+  .ov-card {
+    height: 182px;
+  }
+
+  .ov-zone.is-active {
+    width: 184px;
+  }
+
+  .ov-zone.is-active .ov-stack {
+    height: 236px;
+  }
+
+  .ov-zone.is-active .ov-back,
+  .ov-zone.is-active .ov-card {
+    height: 218px;
+  }
+
+  .ov-card-title {
+    font-size: 19px;
+  }
+
+  .ov-zone.is-active .ov-card-title {
+    font-size: 22px;
+  }
+
+  .ov-art svg {
+    max-width: 106px;
+  }
+
+  .ov-zone.is-active .ov-art svg {
+    max-width: 126px;
+  }
+}
+
+/* Small phones keep the compact rhythm */
+@media (max-width: 389px) {
+  .layer-tab {
+    height: 36px;
+    font-size: 11px;
+    padding: 0 5px;
+  }
+
+  .desk-layer-tabs {
+    padding: 5px;
+    gap: 3px;
+  }
+}
