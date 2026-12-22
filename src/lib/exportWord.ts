@@ -177,9 +177,9 @@ export async function buildWordBlob(model: ExportModel): Promise<Blob> {
   }
 
   const doc = new Document({
-    creator: '拾页',
+    creator: '拾叶',
     title: `${model.title} · ${model.subtitle}`,
-    description: '由拾页生成的期末复习文档',
+    description: '由拾叶生成的期末复习文档',
     styles: {
       default: {
         document: {

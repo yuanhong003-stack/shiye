@@ -139,7 +139,7 @@ export function SettingsPage({
 
   const backup = () => {
     const json = exportAllData(sets);
-    downloadBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), `拾页备份-${sanitizeFilename(formatDate(Date.now()))}.json`);
+    downloadBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), `拾叶备份-${sanitizeFilename(formatDate(Date.now()))}.json`);
     onToast('已导出全部学习数据（不包含 API Key）。', 'success');
   };
 
@@ -467,8 +467,8 @@ export function SettingsPage({
       <section className="card about-card">
         <div className="about-mark">拾</div>
         <div>
-          <h3>拾页 · 期末复习</h3>
-          <p>版本 0.3.0 · 本地优先、可选云同步的 PWA 学习工具</p>
+          <h3>拾叶 · 期末复习</h3>
+          <p>版本 0.4.0 · 本地优先、可选云同步的 PWA 学习工具</p>
           <p className="about-meta">支持 PDF、PPTX、DOCX、XLSX/CSV、TXT/MD、图片 OCR，选择题、判断题卡片复习，填空与简答知识点整理，以及 Word / PDF 导出。</p>
         </div>
       </section>

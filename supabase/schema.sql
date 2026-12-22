@@ -1,4 +1,4 @@
--- 拾页 · Supabase schema
+-- 拾叶 · Supabase schema
 -- Run this once in Supabase Dashboard → SQL Editor (or `supabase db execute`).
 -- Then open Authentication → Providers → Email and turn OFF "Confirm email",
 -- because usernames are mapped to internal, non-mailbox addresses.

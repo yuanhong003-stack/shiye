@@ -72,7 +72,7 @@ export function AuthSheet({ initialMode = 'login', onClose, onAuthed }: Props) {
 
   return (
     <Sheet
-      title={mode === 'login' ? '登录拾页' : '注册账号'}
+      title={mode === 'login' ? '登录拾叶' : '注册账号'}
       subtitle="同一个账号，手机和电脑共用学习记录"
       onClose={() => {
         if (!busy) onClose();

@@ -1,7 +1,7 @@
 {
   "name": "shiye",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,7 +17,7 @@
     "idb": "^8.0.4",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
-    "lucide-react": "^0.544.0",
+    "lucide-react": "^1.95.0",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

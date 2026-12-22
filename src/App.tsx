@@ -49,8 +49,6 @@ import { isAbortError } from './lib/ai';
 import { analyzeQuestionBank, generateKnowledgeNotes, generateQuestions, type ProgressCallback, type QuestionsTaskResult } from './lib/tasks';
 import { applyRating, buildDeck, type DeckFilter } from './lib/decks';
 import { dedupeQuestions, stemKey } from './lib/normalize';
-import { Sidebar, TabBar } from './components/Navigation';
-import { HomePage } from './components/HomePage';
 import { LibraryPage } from './components/LibraryPage';
 import { KnowledgePage } from './components/KnowledgePage';
 import { SettingsPage } from './components/SettingsPage';
@@ -69,6 +67,11 @@ import {
   recordSessionResult
 } from './features/review/session';
 import { QuestionBankPage } from './features/questions/QuestionBankPage';
+import { DeskRuler } from './features/desk/DeskRuler';
+import { DeskLayerTabs } from './features/desk/DeskLayerTabs';
+import { TodayDesk } from './features/desk/TodayDesk';
+import { FocusOverlay, useFocusTimer } from './features/desk/FocusDial';
+import { DeskOverview } from './features/desk/DeskOverview';
 
 interface TaskSpec {
   kind: TaskState['kind'];
@@ -101,6 +104,7 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editorId, setEditorId] = useState<string | null>(null);
   const [setSheetOpen, setSetSheetOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
 
   // Account and cloud sync state
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -108,6 +112,7 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(isCloudConfigured);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const focusTimer = useFocusTimer();
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -926,7 +931,7 @@ export default function App() {
       <div className="boot-screen">
         <span className="boot-mark">拾</span>
         <LoaderCircle size={20} className="spin" />
-        <p>正在翻开书页…</p>
+        <p>正在铺开桌面…</p>
       </div>
     );
   }
@@ -944,87 +949,136 @@ export default function App() {
   const apiReady = Boolean(api.apiKey.trim() && api.baseUrl.trim() && api.model.trim());
   const editorQuestion = editorId ? currentSet.questions.find((q) => q.id === editorId) ?? null : null;
 
-  return (
-    <div className="app-shell">
-      <Sidebar route={route} onNavigate={navigate} />
-      <div className="app-main">
-        <div className="page-wrap">
-          {route === 'home' ? (
-            <HomePage
-              set={currentSet}
-              apiReady={apiReady}
-              cloudConfigured={isCloudConfigured}
-              user={user}
-              resumeSession={resumeSession}
-              onContinueReview={handleContinueReview}
-              onOpenQuestionBank={() => navigate('bank')}
-              onOpenAuth={handleOpenAuth}
-              onOpenLibrary={() => navigate('library')}
-              onOpenKnowledge={() => navigate('knowledge')}
-              onOpenSettings={() => navigate('settings')}
-              onStartReview={startReview}
-              onOpenExport={openExport}
-              onOpenSetSheet={() => setSetSheetOpen(true)}
-            />
-          ) : null}
-          {route === 'bank' ? (
-            <QuestionBankPage
-              set={currentSet}
-              onStartReview={(ids, title) => startReviewWithIds(ids, title, 'custom')}
-              onOpenLibrary={() => navigate('library')}
-            />
-          ) : null}
-          {route === 'library' ? (
-            <LibraryPage
-              set={currentSet}
-              apiReady={apiReady}
-              aiLabel={api.model.trim() ? `${PROVIDER_PRESETS[api.provider].label} · ${api.model.trim()}` : `${PROVIDER_PRESETS[api.provider].label} · 未设置模型`}
-              busy={Boolean(task)}
-              onUpdateSet={updateActiveSet}
-              onParse={handleParse}
-              onGenerate={handleGenerate}
-              onGoSettings={() => navigate('settings')}
-              onToast={showToast}
-            />
-          ) : null}
-          {route === 'knowledge' ? (
-            <KnowledgePage
-              set={currentSet}
-              apiReady={apiReady}
-              busy={Boolean(task)}
-              summaryMode={summaryMode}
-              onChangeSummaryMode={changeSummaryMode}
-              onGenerateNotes={handleNotes}
-              onGoSettings={() => navigate('settings')}
-              onEditQuestion={setEditorId}
-              onPracticeIds={(ids, title) => startReviewWithIds(ids, `${title} · ${ids.length} 题`, 'knowledge')}
-              onOpenLibrary={() => navigate('library')}
-            />
-          ) : null}
-          {route === 'settings' ? (
-            <SettingsPage
-              settings={api}
-              sets={sets}
-              cloudConfigured={isCloudConfigured}
-              user={user}
-              syncStatus={syncStatus}
-              syncError={syncError}
-              lastSyncedAt={lastSyncedAt}
-              onOpenAuth={handleOpenAuth}
-              onSyncNow={() => void syncNowRef.current()}
-              onSignOut={handleSignOut}
-              onSave={saveSettings}
-              onImportSets={importSets}
-              onClearAll={clearAll}
-              onToast={showToast}
-            />
-          ) : null}
-        </div>
-      </div>
+  const currentIndex = Math.max(1, sets.findIndex((s) => s.id === currentSet.id) + 1);
+  const handleSelectDelta = (delta: number) => {
+    if (sets.length < 2) {
+      showToast('长桌上只有这一科，点刻度尺的「＋」可以再放一摞卡片。', 'info');
+      return;
+    }
+    const at = sets.findIndex((s) => s.id === currentSet.id);
+    const next = (at + delta + sets.length) % sets.length;
+    selectSet(sets[next].id);
+    showToast(`已移到 ${String(next + 1).padStart(2, '0')} · ${sets[next].title || '未命名资料集'}`, 'info');
+  };
 
-      <TabBar route={route} onNavigate={navigate} />
+  return (
+    <div className="desk-shell">
+      <DeskRuler
+        sets={sets}
+        currentId={currentSet.id}
+        onSelect={(id) => {
+          selectSet(id);
+          navigate('home');
+        }}
+        onManage={() => setSetSheetOpen(true)}
+        onOpenOverview={() => setOverviewOpen(true)}
+      />
+
+      <main className="desk-content">
+        {route === 'home' ? (
+          <TodayDesk
+            set={currentSet}
+            index={currentIndex}
+            apiReady={apiReady}
+            cloudConfigured={isCloudConfigured}
+            user={user}
+            resumeSession={resumeSession}
+            focusTimer={focusTimer}
+            onOpenAuth={handleOpenAuth}
+            onOpenSettings={() => navigate('settings')}
+            onOpenLibrary={() => navigate('library')}
+            onOpenKnowledge={() => navigate('knowledge')}
+            onOpenBank={() => navigate('bank')}
+            onStartReview={startReview}
+            onContinueReview={handleContinueReview}
+            onOpenSetSheet={() => setSetSheetOpen(true)}
+            onOpenExport={openExport}
+            onSelectDelta={handleSelectDelta}
+            onOpenOverview={() => setOverviewOpen(true)}
+          />
+        ) : (
+          <div className="page-wrap desk-layer">
+            {route === 'bank' ? (
+              <QuestionBankPage
+                set={currentSet}
+                onStartReview={(ids, title) => startReviewWithIds(ids, title, 'custom')}
+                onOpenLibrary={() => navigate('library')}
+              />
+            ) : null}
+            {route === 'library' ? (
+              <LibraryPage
+                set={currentSet}
+                apiReady={apiReady}
+                aiLabel={api.model.trim() ? `${PROVIDER_PRESETS[api.provider].label} · ${api.model.trim()}` : `${PROVIDER_PRESETS[api.provider].label} · 未设置模型`}
+                busy={Boolean(task)}
+                onUpdateSet={updateActiveSet}
+                onParse={handleParse}
+                onGenerate={handleGenerate}
+                onGoSettings={() => navigate('settings')}
+                onToast={showToast}
+              />
+            ) : null}
+            {route === 'knowledge' ? (
+              <KnowledgePage
+                set={currentSet}
+                apiReady={apiReady}
+                busy={Boolean(task)}
+                summaryMode={summaryMode}
+                onChangeSummaryMode={changeSummaryMode}
+                onGenerateNotes={handleNotes}
+                onGoSettings={() => navigate('settings')}
+                onEditQuestion={setEditorId}
+                onPracticeIds={(ids, title) => startReviewWithIds(ids, `${title} · ${ids.length} 题`, 'knowledge')}
+                onOpenLibrary={() => navigate('library')}
+              />
+            ) : null}
+            {route === 'settings' ? (
+              <SettingsPage
+                settings={api}
+                sets={sets}
+                cloudConfigured={isCloudConfigured}
+                user={user}
+                syncStatus={syncStatus}
+                syncError={syncError}
+                lastSyncedAt={lastSyncedAt}
+                onOpenAuth={handleOpenAuth}
+                onSyncNow={() => void syncNowRef.current()}
+                onSignOut={handleSignOut}
+                onSave={saveSettings}
+                onImportSets={importSets}
+                onClearAll={clearAll}
+                onToast={showToast}
+              />
+            ) : null}
+          </div>
+        )}
+      </main>
+
+      <DeskLayerTabs route={route} onNavigate={navigate} onOpenSettings={() => navigate('settings')} />
       <TaskPill task={task} onCancel={cancelTask} />
       <Toast toast={toast} onDismiss={dismissToast} />
+      <FocusOverlay timer={focusTimer} subjectTitle={currentSet.title} />
+
+      {overviewOpen ? (
+        <DeskOverview
+          sets={sets}
+          currentId={currentSet.id}
+          onSelect={(id) => {
+            selectSet(id);
+            setOverviewOpen(false);
+            navigate('home');
+          }}
+          onOpenLayer={(next) => {
+            setOverviewOpen(false);
+            navigate(next);
+          }}
+          onManage={() => {
+            setOverviewOpen(false);
+            setSetSheetOpen(true);
+          }}
+          onClose={() => setOverviewOpen(false)}
+        />
+      ) : null}
 
       {reviewOpen && reviewSession ? (
         <Review
