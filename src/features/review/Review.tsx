@@ -12,14 +12,15 @@ import {
   Star,
   X
 } from 'lucide-react';
-import type { Mastery, Question } from '../types';
-import { DIFFICULTY_LABEL, judgeSelection, typeLabel } from '../lib/decks';
-import { cn } from '../lib/utils';
-import { Segmented } from './ui';
+import type { ActiveReviewSession, Mastery, Question } from '../../types';
+import { DIFFICULTY_LABEL, judgeSelection, typeLabel } from '../../lib/decks';
+import { cn } from '../../lib/utils';
+import { Segmented } from '../../components/ui';
+import { isSessionFinished, sessionProgress, summarizeReviewSession } from './session';
 
 interface Props {
+  session: ActiveReviewSession;
   questions: Question[];
-  title: string;
   summaryMode: 'detailed' | 'brief';
   onChangeSummaryMode: (mode: 'detailed' | 'brief') => void;
   onRate: (questionId: string, rating: Mastery, objectiveCorrect: boolean | null) => void;
@@ -27,22 +28,7 @@ interface Props {
   onRetry: (ids: string[]) => void;
 }
 
-interface SessionCounts {
-  mastered: number;
-  fuzzy: number;
-  unfamiliar: number;
-  correct: number;
-  wrong: number;
-}
-
-const EMPTY_COUNTS: SessionCounts = { mastered: 0, fuzzy: 0, unfamiliar: 0, correct: 0, wrong: 0 };
-
-export function Review({ questions, title, summaryMode, onChangeSummaryMode, onRate, onClose, onRetry }: Props) {
-  const [index, setIndex] = useState(0);
-  const [counts, setCounts] = useState<SessionCounts>(EMPTY_COUNTS);
-  const [unfamiliarIds, setUnfamiliarIds] = useState<string[]>([]);
-  const [finished, setFinished] = useState(false);
-
+export function Review({ session, questions, summaryMode, onChangeSummaryMode, onRate, onClose, onRetry }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -67,36 +53,24 @@ export function Review({ questions, title, summaryMode, onChangeSummaryMode, onR
     );
   }
 
-  const current = questions[Math.min(index, questions.length - 1)];
-  const progress = finished ? 1 : index / questions.length;
-  const objectiveAttempts = counts.correct + counts.wrong;
-
-  const handleRate = (questionId: string, rating: Mastery, objectiveCorrect: boolean | null) => {
-    setCounts((c) => ({
-      mastered: c.mastered + (rating === 'mastered' ? 1 : 0),
-      fuzzy: c.fuzzy + (rating === 'fuzzy' ? 1 : 0),
-      unfamiliar: c.unfamiliar + (rating === 'unfamiliar' ? 1 : 0),
-      correct: c.correct + (objectiveCorrect === true ? 1 : 0),
-      wrong: c.wrong + (objectiveCorrect === false ? 1 : 0)
-    }));
-    if (rating === 'unfamiliar') setUnfamiliarIds((ids) => (ids.includes(questionId) ? ids : [...ids, questionId]));
-    onRate(questionId, rating, objectiveCorrect);
-    if (index + 1 >= questions.length) setFinished(true);
-    else setIndex(index + 1);
-  };
+  const total = questions.length;
+  const finished = isSessionFinished(session) || session.index >= total;
+  const current = questions[Math.min(session.index, total - 1)];
+  const progress = finished ? 1 : sessionProgress(session);
+  const summary = summarizeReviewSession(session);
 
   return (
     <div className="review-overlay" role="dialog" aria-modal="true" aria-label="卡片复习">
       <header className="review-top">
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="退出复习">
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="退出复习" title={finished ? '关闭' : '退出并保留进度'}>
           <X size={20} />
         </button>
         <div className="review-top-center">
           <span className="review-kicker">卡片复习</span>
-          <span className="review-title">{title}</span>
+          <span className="review-title">{session.title}</span>
         </div>
         <span className="review-counter" aria-live="polite">
-          {finished ? questions.length : index + 1} / {questions.length}
+          {finished ? total : session.index + 1} / {total}
         </span>
       </header>
       <div className="review-progress" aria-hidden="true">
@@ -111,32 +85,32 @@ export function Review({ questions, title, summaryMode, onChangeSummaryMode, onR
             </span>
             <p className="section-kicker">本轮完成</p>
             <h2>这一轮复习结束了</h2>
-            <p className="review-finish-sub">共复习 {questions.length} 道题，掌握情况已自动保存。</p>
-            <div className={cn('finish-grid', objectiveAttempts === 0 && 'finish-grid-three')}>
+            <p className="review-finish-sub">共复习 {total} 道题，掌握情况已自动保存。</p>
+            <div className={cn('finish-grid', summary.objectiveAttempts === 0 && 'finish-grid-three')}>
               <div className="finish-stat stat-mastered">
-                <strong>{counts.mastered}</strong>
+                <strong>{summary.mastered}</strong>
                 <span>已掌握</span>
               </div>
               <div className="finish-stat stat-fuzzy">
-                <strong>{counts.fuzzy}</strong>
+                <strong>{summary.fuzzy}</strong>
                 <span>模糊</span>
               </div>
               <div className="finish-stat stat-unfamiliar">
-                <strong>{counts.unfamiliar}</strong>
+                <strong>{summary.unfamiliar}</strong>
                 <span>未掌握</span>
               </div>
-              {objectiveAttempts > 0 ? (
+              {summary.objectiveAttempts > 0 ? (
                 <div className="finish-stat stat-accuracy">
-                  <strong>{Math.round((counts.correct / objectiveAttempts) * 100)}%</strong>
+                  <strong>{Math.round((summary.correct / summary.objectiveAttempts) * 100)}%</strong>
                   <span>客观题正确率</span>
                 </div>
               ) : null}
             </div>
             <div className="finish-actions">
-              {unfamiliarIds.length > 0 ? (
-                <button type="button" className="btn btn-primary btn-block" onClick={() => onRetry(unfamiliarIds)}>
+              {summary.unfamiliarIds.length > 0 ? (
+                <button type="button" className="btn btn-primary btn-block" onClick={() => onRetry(summary.unfamiliarIds)}>
                   <RotateCcw size={17} />
-                  只练本轮未掌握的 {unfamiliarIds.length} 题
+                  只练本轮未掌握的 {summary.unfamiliarIds.length} 题
                 </button>
               ) : null}
               <button type="button" className="btn btn-secondary btn-block" onClick={onClose}>
@@ -145,22 +119,22 @@ export function Review({ questions, title, summaryMode, onChangeSummaryMode, onR
             </div>
             <p className="finish-tip">
               <Sparkles size={14} />
-              标记「掌握」的题目不会进入待巩固队列，随时可以在「全部题目」里重新复习
+              标记「掌握」的题目不会进入待巩固队列，随时可以在「题库」里选题重练
             </p>
           </section>
         </main>
       ) : (
         <main className="review-stage">
           <div className="review-wrap">
-            {index + 1 < questions.length ? <div className="review-layer layer-two" aria-hidden="true" /> : null}
-            {index + 1 < questions.length ? <div className="review-layer layer-one" aria-hidden="true" /> : null}
+            {session.index + 1 < total ? <div className="review-layer layer-two" aria-hidden="true" /> : null}
+            {session.index + 1 < total ? <div className="review-layer layer-one" aria-hidden="true" /> : null}
             <AnimatePresence mode="wait" initial={false}>
               <ReviewItem
                 key={current.id}
                 question={current}
                 summaryMode={summaryMode}
                 onChangeSummaryMode={onChangeSummaryMode}
-                onRate={handleRate}
+                onRate={onRate}
               />
             </AnimatePresence>
           </div>

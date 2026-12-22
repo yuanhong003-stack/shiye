@@ -52,6 +52,31 @@ export interface KnowledgeNote {
   createdAt: number;
 }
 
+export type ReviewSource = 'due' | 'all' | 'wrong' | 'custom' | 'knowledge' | 'retry';
+
+export interface ReviewResult {
+  rating: Mastery;
+  correct: boolean | null;
+}
+
+/**
+ * Progress of the current review round. Stored on the StudySet so it survives
+ * reloads and syncs across devices together with the set's learning record.
+ */
+export interface ActiveReviewSession {
+  id: string;
+  title: string;
+  source: ReviewSource;
+  questionIds: string[];
+  /** Index of the current card; equals questionIds.length when the round is finished. */
+  index: number;
+  results: Record<string, ReviewResult>;
+  /** True after the user explicitly leaves the round; false while actively reviewing. */
+  paused: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface StudySet {
   id: string;
   title: string;
@@ -60,6 +85,8 @@ export interface StudySet {
   sources: SourceDoc[];
   questions: Question[];
   notes: KnowledgeNote[];
+  /** Unfinished or recently finished review round. Optional for backwards compatibility. */
+  reviewSession?: ActiveReviewSession;
 }
 
 export interface ApiSettings {
@@ -126,4 +153,4 @@ export interface ExportOptions {
 
 export type ToastTone = 'info' | 'success' | 'error';
 
-export type AppRoute = 'home' | 'library' | 'knowledge' | 'settings';
+export type AppRoute = 'home' | 'bank' | 'library' | 'knowledge' | 'settings';

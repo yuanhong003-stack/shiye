@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   Cloud,
   CloudOff,
   Download,
@@ -381,25 +382,6 @@ export function SettingsPage({
         </p>
       </section>
 
-      <section className="card privacy-card">
-        <div className="privacy-head">
-          <span className="privacy-icon">
-            <ShieldCheck size={21} />
-          </span>
-          <div>
-            <h3>数据与隐私</h3>
-            <p>
-              未登录时，资料、题目、知识点和复习记录只保存在当前浏览器的 IndexedDB 中；登录后，它们和 API 设置会同步到你的 Supabase 账号。
-            </p>
-          </div>
-        </div>
-        <ul className="privacy-list">
-          <li><Cloud size={15} /> 未登录不会上传学习数据；登录后仅在你自己的账号范围内读写云端数据（Row Level Security）。</li>
-          <li><CheckCircle2 size={15} /> 只有点击 AI 功能时，当前资料才会发送到你配置的模型服务商；API Key 保存在本机并同步到你的账号数据库。</li>
-          <li><CloudOff size={15} /> 清除浏览器网站数据会丢失本机缓存，云端账号记录不受影响；仍建议定期导出备份。</li>
-        </ul>
-      </section>
-
       <section className="card settings-card">
         <div className="section-head">
           <div>
@@ -459,11 +441,34 @@ export function SettingsPage({
         </div>
       </section>
 
+      <details className="card privacy-card">
+        <summary className="privacy-head">
+          <span className="privacy-icon">
+            <ShieldCheck size={21} />
+          </span>
+          <div className="privacy-head-text">
+            <h3>数据与隐私</h3>
+            <p>本地存储、账号同步与 API Key 说明</p>
+          </div>
+          <ChevronDown size={18} className="privacy-chevron" aria-hidden="true" />
+        </summary>
+        <div className="privacy-body">
+          <p>
+            未登录时，资料、题目、知识点和复习记录只保存在当前浏览器的 IndexedDB 中；登录后，它们和 API 设置会同步到你的 Supabase 账号。
+          </p>
+          <ul className="privacy-list">
+            <li><Cloud size={15} /> 未登录不会上传学习数据；登录后仅在你自己的账号范围内读写云端数据（Row Level Security）。</li>
+            <li><CheckCircle2 size={15} /> 只有点击 AI 功能时，当前资料才会发送到你配置的模型服务商；API Key 保存在本机并同步到你的账号数据库。</li>
+            <li><CloudOff size={15} /> 清除浏览器网站数据会丢失本机缓存，云端账号记录不受影响；仍建议定期导出备份。</li>
+          </ul>
+        </div>
+      </details>
+
       <section className="card about-card">
         <div className="about-mark">拾</div>
         <div>
           <h3>拾页 · 期末复习</h3>
-          <p>版本 0.2.0 · 本地优先、可选云同步的 PWA 学习工具</p>
+          <p>版本 0.3.0 · 本地优先、可选云同步的 PWA 学习工具</p>
           <p className="about-meta">支持 PDF、PPTX、DOCX、XLSX/CSV、TXT/MD、图片 OCR，选择题、判断题卡片复习，填空与简答知识点整理，以及 Word / PDF 导出。</p>
         </div>
       </section>

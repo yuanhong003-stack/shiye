@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { ApiSettings, KnowledgeNote, Question, QuestionOption, SourceDoc, StudySet } from '../types';
+import { hydrateReviewSession } from '../features/review/session';
 import { cleanText, uid } from './utils';
 
 interface ShiyeDB extends DBSchema {
@@ -271,7 +272,8 @@ export function hydrateSet(raw: unknown): StudySet | null {
     updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : now,
     sources: Array.isArray(s.sources) ? s.sources.map(hydrateSource).filter((x): x is SourceDoc => Boolean(x)) : [],
     questions: s.questions.map(hydrateQuestion).filter((x): x is Question => Boolean(x)),
-    notes: Array.isArray(s.notes) ? s.notes.map(hydrateNote).filter((x): x is KnowledgeNote => Boolean(x)) : []
+    notes: Array.isArray(s.notes) ? s.notes.map(hydrateNote).filter((x): x is KnowledgeNote => Boolean(x)) : [],
+    reviewSession: hydrateReviewSession(s.reviewSession)
   };
 }
 

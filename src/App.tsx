@@ -8,6 +8,7 @@ import type {
   GenerationOptions,
   Mastery,
   Question,
+  ReviewSource,
   StudySet,
   SyncStatus,
   TaskState,
@@ -48,24 +49,26 @@ import { isAbortError } from './lib/ai';
 import { analyzeQuestionBank, generateKnowledgeNotes, generateQuestions, type ProgressCallback, type QuestionsTaskResult } from './lib/tasks';
 import { applyRating, buildDeck, type DeckFilter } from './lib/decks';
 import { dedupeQuestions, stemKey } from './lib/normalize';
-import { uid } from './lib/utils';
 import { Sidebar, TabBar } from './components/Navigation';
 import { HomePage } from './components/HomePage';
 import { LibraryPage } from './components/LibraryPage';
 import { KnowledgePage } from './components/KnowledgePage';
 import { SettingsPage } from './components/SettingsPage';
-import { Review } from './components/Review';
 import { ExportModal } from './components/ExportModal';
 import { QuestionEditor } from './components/QuestionEditor';
 import { SetSheet } from './components/SetSheet';
 import { AuthSheet } from './components/AuthSheet';
 import { TaskPill, Toast, type ToastData } from './components/Feedback';
-
-interface ReviewSession {
-  ids: string[];
-  title: string;
-  sessionId: string;
-}
+import { Review } from './features/review/Review';
+import {
+  createReviewSession,
+  getResumableReviewSession,
+  isSessionFinished,
+  pauseReviewSession,
+  reconcileReviewSession,
+  recordSessionResult
+} from './features/review/session';
+import { QuestionBankPage } from './features/questions/QuestionBankPage';
 
 interface TaskSpec {
   kind: TaskState['kind'];
@@ -94,7 +97,7 @@ export default function App() {
   const bootedRef = useRef(false);
   const [toast, setToast] = useState<ToastData | null>(null);
   const toastIdRef = useRef(0);
-  const [review, setReview] = useState<ReviewSession | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [editorId, setEditorId] = useState<string | null>(null);
   const [setSheetOpen, setSetSheetOpen] = useState(false);
@@ -177,12 +180,18 @@ export default function App() {
           all = [first];
         }
         const stored = loadCurrentSetId();
-        const active = all.find((s) => s.id === stored)?.id ?? all[0].id;
+        const activeSet = all.find((s) => s.id === stored) ?? all[0];
+        const active = activeSet.id;
         setsRef.current = all;
         setSets(all);
         currentIdRef.current = active;
         setCurrentSetId(active);
         saveCurrentSetId(active);
+        // Reopen an in-progress round only when the app was closed while actively reviewing.
+        // Rounds explicitly exited by the user stay on the desk as "继续复习".
+        if (activeSet.reviewSession && !activeSet.reviewSession.paused && !isSessionFinished(activeSet.reviewSession)) {
+          setReviewOpen(true);
+        }
       } catch (err) {
         console.error('Failed to open local database', err);
         const fallback = loadAllSetsFallback();
@@ -250,6 +259,22 @@ export default function App() {
     [sets, currentSetId]
   );
 
+  // If a question in the active round was deleted elsewhere, shrink the round to the
+  // remaining questions instead of getting stuck on a missing card.
+  useEffect(() => {
+    const session = currentSet?.reviewSession;
+    if (!session) return;
+    const available = new Set(currentSet.questions.map((q) => q.id));
+    const reconciled = reconcileReviewSession(session, available);
+    if (reconciled === session) return;
+    if (!reconciled.questionIds.length) {
+      updateActiveSet((set) => ({ ...set, reviewSession: undefined }));
+      setReviewOpen(false);
+      return;
+    }
+    updateActiveSet((set) => (set.reviewSession ? { ...set, reviewSession: reconcileReviewSession(set.reviewSession, available) } : set));
+  }, [currentSet, updateActiveSet]);
+
   const navigate = useCallback((next: AppRoute) => {
     setRoute(next);
     window.scrollTo(0, 0);
@@ -260,6 +285,7 @@ export default function App() {
     currentIdRef.current = id;
     setCurrentSetId(id);
     saveCurrentSetId(id);
+    setReviewOpen(false);
   }, []);
 
   const createSet = useCallback(
@@ -303,7 +329,7 @@ export default function App() {
         currentIdRef.current = nextId;
         setCurrentSetId(nextId);
         saveCurrentSetId(nextId);
-        setReview(null);
+        setReviewOpen(false);
         setEditorId(null);
         setExportOpen(false);
       }
@@ -337,7 +363,7 @@ export default function App() {
       currentIdRef.current = nextId;
       setCurrentSetId(nextId);
       saveCurrentSetId(nextId);
-      setReview(null);
+      setReviewOpen(false);
       setEditorId(null);
       setExportOpen(false);
     }
@@ -548,7 +574,7 @@ export default function App() {
     currentIdRef.current = fresh.id;
     setCurrentSetId(fresh.id);
     saveCurrentSetId(fresh.id);
-    setReview(null);
+    setReviewOpen(false);
     setEditorId(null);
     setExportOpen(false);
     setSetSheetOpen(false);
@@ -633,7 +659,7 @@ export default function App() {
     setSyncStatus('idle');
     setSyncError(null);
     setLastSyncedAt(null);
-    setReview(null);
+    setReviewOpen(false);
     setEditorId(null);
     setExportOpen(false);
     setSetSheetOpen(false);
@@ -777,13 +803,20 @@ export default function App() {
     });
   }, [api, currentSet, runTask, showToast]);
 
-  const startReviewWithIds = useCallback((ids: string[], title: string) => {
-    if (!ids.length) {
-      showToast('还没有可复习的题目。', 'info');
-      return;
-    }
-    setReview({ ids, title, sessionId: uid('rev') });
-  }, [showToast]);
+  const startReviewWithIds = useCallback(
+    (ids: string[], title: string, source: ReviewSource = 'custom') => {
+      const available = new Set((currentSet?.questions ?? []).map((q) => q.id));
+      const validIds = ids.filter((id) => available.has(id));
+      if (!validIds.length) {
+        showToast('还没有可复习的题目。', 'info');
+        return;
+      }
+      const session = createReviewSession({ title, source, questionIds: validIds });
+      updateActiveSet((set) => ({ ...set, reviewSession: session }));
+      setReviewOpen(true);
+    },
+    [currentSet, showToast, updateActiveSet]
+  );
 
   const startReview = useCallback(
     (filter: DeckFilter) => {
@@ -800,32 +833,63 @@ export default function App() {
         return;
       }
       const label = filter === 'wrong' ? '错题重练' : filter === 'due' ? '待巩固' : '全部题目';
-      setReview({ ids: pool.map((q) => q.id), title: `${label} · ${pool.length} 题`, sessionId: uid('rev') });
+      startReviewWithIds(pool.map((q) => q.id), `${label} · ${pool.length} 题`, filter);
     },
-    [currentSet, showToast]
+    [currentSet, showToast, startReviewWithIds]
   );
 
+  const resumeSession = useMemo(() => getResumableReviewSession(currentSet), [currentSet]);
+  const reviewSession = currentSet?.reviewSession ?? null;
   const reviewQuestions = useMemo<Question[]>(() => {
-    if (!review || !currentSet) return [];
+    if (!reviewSession || !currentSet) return [];
     const map = new Map(currentSet.questions.map((q) => [q.id, q]));
-    return review.ids.map((id) => map.get(id)).filter((q): q is Question => Boolean(q));
-  }, [review, currentSet]);
+    return reviewSession.questionIds.map((id) => map.get(id)).filter((q): q is Question => Boolean(q));
+  }, [reviewSession, currentSet]);
+
+  const handleContinueReview = useCallback(() => {
+    if (!resumeSession) {
+      showToast('没有进行中的复习。', 'info');
+      return;
+    }
+    updateActiveSet((set) => (set.reviewSession ? { ...set, reviewSession: { ...set.reviewSession, paused: false } } : set));
+    setReviewOpen(true);
+  }, [resumeSession, showToast, updateActiveSet]);
 
   const handleReviewRate = useCallback(
     (questionId: string, rating: Mastery, objectiveCorrect: boolean | null) => {
-      updateActiveSet((set) => ({
-        ...set,
-        questions: set.questions.map((q) => (q.id === questionId ? applyRating(q, rating, objectiveCorrect) : q))
-      }));
+      updateActiveSet((set) => {
+        const session = set.reviewSession;
+        if (!session || isSessionFinished(session)) return set;
+        const nextSession = recordSessionResult(session, questionId, rating, objectiveCorrect);
+        if (nextSession === session) return set;
+        return {
+          ...set,
+          questions: set.questions.map((q) => (q.id === questionId ? applyRating(q, rating, objectiveCorrect) : q)),
+          reviewSession: nextSession
+        };
+      });
     },
     [updateActiveSet]
   );
 
-  const handleRetryUnfamiliar = useCallback((ids: string[]) => {
-    setReview({ ids, title: `本轮未掌握 · ${ids.length} 题`, sessionId: uid('rev') });
-  }, []);
+  const handleRetryUnfamiliar = useCallback(
+    (ids: string[]) => {
+      startReviewWithIds(ids, `本轮未掌握 · ${ids.length} 题`, 'retry');
+    },
+    [startReviewWithIds]
+  );
 
-  const closeReview = useCallback(() => setReview(null), []);
+  const closeReview = useCallback(() => {
+    setReviewOpen(false);
+    const session = setsRef.current.find((s) => s.id === currentIdRef.current)?.reviewSession;
+    if (!session) return;
+    if (isSessionFinished(session)) {
+      updateActiveSet((set) => ({ ...set, reviewSession: undefined }));
+      return;
+    }
+    updateActiveSet((set) => (set.reviewSession ? { ...set, reviewSession: pauseReviewSession(set.reviewSession) } : set));
+    showToast(`已保留复习进度，下次可从第 ${Math.min(session.index + 1, session.questionIds.length)} 题继续。`, 'info');
+  }, [showToast, updateActiveSet]);
 
   const saveQuestion = useCallback(
     (updated: Question) => {
@@ -891,6 +955,9 @@ export default function App() {
               apiReady={apiReady}
               cloudConfigured={isCloudConfigured}
               user={user}
+              resumeSession={resumeSession}
+              onContinueReview={handleContinueReview}
+              onOpenQuestionBank={() => navigate('bank')}
               onOpenAuth={handleOpenAuth}
               onOpenLibrary={() => navigate('library')}
               onOpenKnowledge={() => navigate('knowledge')}
@@ -898,6 +965,13 @@ export default function App() {
               onStartReview={startReview}
               onOpenExport={openExport}
               onOpenSetSheet={() => setSetSheetOpen(true)}
+            />
+          ) : null}
+          {route === 'bank' ? (
+            <QuestionBankPage
+              set={currentSet}
+              onStartReview={(ids, title) => startReviewWithIds(ids, title, 'custom')}
+              onOpenLibrary={() => navigate('library')}
             />
           ) : null}
           {route === 'library' ? (
@@ -923,7 +997,7 @@ export default function App() {
               onGenerateNotes={handleNotes}
               onGoSettings={() => navigate('settings')}
               onEditQuestion={setEditorId}
-              onPracticeIds={(ids, title) => startReviewWithIds(ids, `${title} · ${ids.length} 题`)}
+              onPracticeIds={(ids, title) => startReviewWithIds(ids, `${title} · ${ids.length} 题`, 'knowledge')}
               onOpenLibrary={() => navigate('library')}
             />
           ) : null}
@@ -952,11 +1026,11 @@ export default function App() {
       <TaskPill task={task} onCancel={cancelTask} />
       <Toast toast={toast} onDismiss={dismissToast} />
 
-      {review ? (
+      {reviewOpen && reviewSession ? (
         <Review
-          key={review.sessionId}
+          key={reviewSession.id}
+          session={reviewSession}
           questions={reviewQuestions}
-          title={review.title}
           summaryMode={summaryMode}
           onChangeSummaryMode={changeSummaryMode}
           onRate={handleReviewRate}
