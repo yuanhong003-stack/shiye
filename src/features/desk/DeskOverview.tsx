@@ -3,6 +3,7 @@ import type { AppRoute, StudySet } from '../../types';
 import { getStats } from '../../lib/decks';
 import { cn } from '../../lib/utils';
 import { SubjectMark } from './SubjectMark';
+import { LongPressButton } from './LongPressButton';
 
 interface Props {
   sets: StudySet[];
@@ -10,6 +11,7 @@ interface Props {
   onSelect: (id: string) => void;
   onOpenLayer: (route: AppRoute) => void;
   onManage: () => void;
+  onRequestDelete: (set: StudySet) => void;
   onClose: () => void;
 }
 
@@ -20,7 +22,7 @@ const DRAWERS: Array<{ route: AppRoute; label: string; meta: string }> = [
 ];
 
 /** Zoomed-out view of the whole long desk. Pick a subject pile or open a drawer. */
-export function DeskOverview({ sets, currentId, onSelect, onOpenLayer, onManage, onClose }: Props) {
+export function DeskOverview({ sets, currentId, onSelect, onOpenLayer, onManage, onRequestDelete, onClose }: Props) {
   const activeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -46,11 +48,13 @@ export function DeskOverview({ sets, currentId, onSelect, onOpenLayer, onManage,
         <span className="overview-head-title mono">
           LONG DESK <i>/</i> 总览 <b>∞</b>
         </span>
-        <span className="overview-head-hint mono">← 左右滑动查看更多科目 →</span>
+        <span className="overview-head-hint mono">点按进入 · 长按科目卡堆删除</span>
         <button type="button" className="overview-close" onClick={onClose}>
           <span className="mono">ESC</span> 收起
         </button>
       </header>
+
+      <p className="overview-mobile-hint mono" aria-hidden="true">点按进入 <i>·</i> 长按科目卡堆删除</p>
 
       <div className="overview-table" aria-hidden="true" />
       <div className="overview-lamp" aria-hidden="true" />
@@ -65,13 +69,15 @@ export function DeskOverview({ sets, currentId, onSelect, onOpenLayer, onManage,
             const stamp = new Date(set.updatedAt || set.createdAt || Date.now());
             const dateCode = `${stamp.getMonth() + 1}.${String(stamp.getDate()).padStart(2, '0')}`;
             return (
-              <button
+              <LongPressButton
                 key={set.id}
                 ref={active ? activeRef : undefined}
-                type="button"
                 className={cn('ov-zone', active && 'is-active', `tilt-${idx % 4}`)}
-                onClick={() => onSelect(set.id)}
+                onPress={() => onSelect(set.id)}
+                onLongPress={() => onRequestDelete(set)}
+                pressingTip="继续按住，删除这一科"
                 aria-current={active ? 'true' : undefined}
+                title={`${title} · 长按删除科目`}
               >
                 <span className="ov-stack" aria-hidden="true">
                   <span className="ov-back b2" />
@@ -106,7 +112,7 @@ export function DeskOverview({ sets, currentId, onSelect, onOpenLayer, onManage,
                     {active ? '今日灯下' : stats.due > 0 ? `${stats.due} 张待巩固` : stats.total > 0 ? '已全部掌握' : '空白科目'}
                   </em>
                 </span>
-              </button>
+              </LongPressButton>
             );
           })}
 

@@ -4,6 +4,7 @@ import type { ActiveReviewSession, AuthUser, StudySet } from '../../types';
 import { buildDeck, getStats, type DeckFilter, typeLabel } from '../../lib/decks';
 import { cn } from '../../lib/utils';
 import { FocusDial, type FocusTimerController } from './FocusDial';
+import { LongPressButton } from './LongPressButton';
 
 interface Props {
   set: StudySet;
@@ -26,6 +27,8 @@ interface Props {
   /** Move to the neighbouring subject on the long desk (+1 right / -1 left). */
   onSelectDelta: (delta: number) => void;
   onOpenOverview: () => void;
+  /** Long press on the subject title asks to delete this subject. */
+  onRequestDelete: () => void;
 }
 
 const PERIODS = {
@@ -69,7 +72,8 @@ export function TodayDesk({
   onOpenSetSheet,
   onOpenExport,
   onSelectDelta,
-  onOpenOverview
+  onOpenOverview,
+  onRequestDelete
 }: Props) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -258,9 +262,15 @@ export function TodayDesk({
             <span>SUBJECT / {subjectCode}</span>
             <span>{dateCode}</span>
           </div>
-          <button type="button" className="today-title-btn" onClick={onOpenSetSheet} title="切换或管理资料集">
+          <LongPressButton
+            className="today-title-btn"
+            onPress={onOpenSetSheet}
+            onLongPress={onRequestDelete}
+            pressingTip="继续按住，删除这一科"
+            title="点击切换或管理资料集 · 长按删除这一科"
+          >
             <h1 className={cn('today-title', titleSizeClass)}>{title}</h1>
-          </button>
+          </LongPressButton>
           <div className="today-hairline" />
           <div className="today-where">
             <i aria-hidden="true" />

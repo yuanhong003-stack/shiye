@@ -24,6 +24,8 @@ src/
       DeskOverview.tsx          缩远后的整张长桌与桌下抽屉
       FocusDial.tsx             25:00 专注刻度盘与专注遮罩（状态提升到 App，切层不中断）
       SubjectMark.tsx           按科目名称生成的线稿符号
+      LongPressButton.tsx       指针长按手势（触屏/鼠标）+ 按压提示，位移或取消指针会中止
+      DeleteSetSheet.tsx        长按删除科目的确认面板（题目/资料/笔记统计与不可恢复提示）
     review/
       session.ts               复习会话纯逻辑：创建、评分推进、暂停、总结、对账、水合
       Review.tsx               受控的卡片复习界面：接收 session/questions/回调
@@ -96,7 +98,7 @@ StudySet（IndexedDB 保存，登录后随资料集同步到 Supabase）
 - 旧页面（题库、资料、知识点、设置、复习和各类弹窗）仍复用 `app.css` / `ios.css` 的类名与结构，只通过 `leaf.css` 换肤；修改这些页面的结构时同时检查 `leaf.css` 里的对应覆盖规则。
 - 有固定底部操作栏的页面不要使用带 `transform` 的入场动画（祖先的 transform 会成为 `position: fixed` 的包含块）；题库页面已显式关闭页面入场动画；在长桌上它被重排为页面内的纸张操作条。
 - 桌面端没有侧栏：内容顶部让出 `46px` 刻度尺（`--desk-ruler-h`），左下是卡片夹层，右下是落款与设置印章；移动端底部是纸张式夹层条（约 46px 高，距底部 8px + 安全区），提示文字在 `calc(60px + env(safe-area-inset-bottom, 0px))` 之上。今日桌面在移动端会压缩为单列卡堆 + 小型桌面物件，并支持左右滑动换科目、双指缩远打开长桌总览。
-- 长桌状态（当前资料集、路由、专注计时器、总览开关）都在 `App.tsx` 中编排；`features/desk/*` 只接收数据和回调，不直接读写存储。
+- 长桌状态（当前资料集、路由、专注计时器、总览开关、待删除科目）都在 `App.tsx` 中编排；`features/desk/*` 只接收数据和回调，不直接读写存储。科目删除入口：长桌总览的科目卡堆、顶部刻度尺科目、今日卡堆标题均使用 `LongPressButton`，触发后由 `App.requestDeleteSet` 统一校验（至少保留一科）并打开 `DeleteSetSheet`，确认后走原有 `deleteSet`（本地 IndexedDB、墓碑和云同步逻辑不变）。
 
 ## 云同步模块速查
 

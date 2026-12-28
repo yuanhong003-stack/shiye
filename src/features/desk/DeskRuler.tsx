@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { StudySet } from '../../types';
 import { getStats } from '../../lib/decks';
 import { cn } from '../../lib/utils';
+import { LongPressButton } from './LongPressButton';
 
 interface Props {
   sets: StudySet[];
@@ -9,13 +10,14 @@ interface Props {
   onSelect: (id: string) => void;
   onManage: () => void;
   onOpenOverview: () => void;
+  onRequestDelete: (set: StudySet) => void;
 }
 
 /**
  * The long desk's measuring ruler: every subject is a tick along the table.
  * It replaces the old sidebar / tab bar and stays out of the page content's way.
  */
-export function DeskRuler({ sets, currentId, onSelect, onManage, onOpenOverview }: Props) {
+export function DeskRuler({ sets, currentId, onSelect, onManage, onOpenOverview, onRequestDelete }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,20 +36,20 @@ export function DeskRuler({ sets, currentId, onSelect, onManage, onOpenOverview 
           const active = set.id === currentId;
           const due = getStats(set.questions).due;
           return (
-            <button
+            <LongPressButton
               key={set.id}
-              type="button"
               className={cn('ruler-tick', active && 'is-active')}
-              onClick={() => onSelect(set.id)}
+              onPress={() => onSelect(set.id)}
+              onLongPress={() => onRequestDelete(set)}
               aria-current={active ? 'true' : undefined}
-              title={set.title || '未命名资料集'}
+              title={`${set.title || '未命名资料集'} · 长按删除`}
             >
               <span className="ruler-tick-num mono">{String(idx + 1).padStart(2, '0')}</span>
               <span className="ruler-tick-name">{set.title || '未命名资料集'}</span>
               {active ? (
                 <span className="ruler-tick-meta mono">今日 · {due > 0 ? `${due} 张` : '已掌握'}</span>
               ) : null}
-            </button>
+            </LongPressButton>
           );
         })}
         <button type="button" className="ruler-add" onClick={onManage} title="新建 / 管理资料集" aria-label="新建或管理资料集">

@@ -72,6 +72,7 @@ import { DeskLayerTabs } from './features/desk/DeskLayerTabs';
 import { TodayDesk } from './features/desk/TodayDesk';
 import { FocusOverlay, useFocusTimer } from './features/desk/FocusDial';
 import { DeskOverview } from './features/desk/DeskOverview';
+import { DeleteSetSheet } from './features/desk/DeleteSetSheet';
 
 interface TaskSpec {
   kind: TaskState['kind'];
@@ -105,6 +106,7 @@ export default function App() {
   const [editorId, setEditorId] = useState<string | null>(null);
   const [setSheetOpen, setSetSheetOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [deleteSetId, setDeleteSetId] = useState<string | null>(null);
 
   // Account and cloud sync state
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -317,6 +319,7 @@ export default function App() {
 
   const deleteSet = useCallback(
     (id: string) => {
+      const deletedTitle = setsRef.current.find((s) => s.id === id)?.title || '未命名资料集';
       if (task?.setId === id) taskAbortRef.current?.abort();
       const remaining = setsRef.current.filter((s) => s.id !== id);
       let nextList = remaining;
@@ -338,9 +341,22 @@ export default function App() {
         setEditorId(null);
         setExportOpen(false);
       }
-      showToast('已删除资料集。', 'info');
+      showToast(`已删除科目「${deletedTitle}」。`, 'info');
     },
     [markTombstones, showToast, task]
+  );
+
+  const requestDeleteSet = useCallback(
+    (id: string) => {
+      const list = setsRef.current;
+      if (!list.some((s) => s.id === id)) return;
+      if (list.length <= 1) {
+        showToast('至少保留一个科目；可以先新建一摞卡片再删除。', 'info');
+        return;
+      }
+      setDeleteSetId(id);
+    },
+    [showToast]
   );
 
   const changeSummaryMode = useCallback((mode: 'detailed' | 'brief') => {
@@ -950,6 +966,7 @@ export default function App() {
   const editorQuestion = editorId ? currentSet.questions.find((q) => q.id === editorId) ?? null : null;
 
   const currentIndex = Math.max(1, sets.findIndex((s) => s.id === currentSet.id) + 1);
+  const deleteSetTarget = deleteSetId ? sets.find((s) => s.id === deleteSetId) ?? null : null;
   const handleSelectDelta = (delta: number) => {
     if (sets.length < 2) {
       showToast('长桌上只有这一科，点刻度尺的「＋」可以再放一摞卡片。', 'info');
@@ -972,6 +989,7 @@ export default function App() {
         }}
         onManage={() => setSetSheetOpen(true)}
         onOpenOverview={() => setOverviewOpen(true)}
+        onRequestDelete={(set) => requestDeleteSet(set.id)}
       />
 
       <main className="desk-content">
@@ -995,6 +1013,7 @@ export default function App() {
             onOpenExport={openExport}
             onSelectDelta={handleSelectDelta}
             onOpenOverview={() => setOverviewOpen(true)}
+            onRequestDelete={() => requestDeleteSet(currentSet.id)}
           />
         ) : (
           <div className="page-wrap desk-layer">
@@ -1076,6 +1095,7 @@ export default function App() {
             setOverviewOpen(false);
             setSetSheetOpen(true);
           }}
+          onRequestDelete={(set) => requestDeleteSet(set.id)}
           onClose={() => setOverviewOpen(false)}
         />
       ) : null}
@@ -1103,6 +1123,19 @@ export default function App() {
           onDelete={deleteSet}
           onToast={showToast}
           onClose={() => setSetSheetOpen(false)}
+        />
+      ) : null}
+
+      {deleteSetTarget ? (
+        <DeleteSetSheet
+          set={deleteSetTarget}
+          isCurrent={deleteSetTarget.id === currentSet.id}
+          onCancel={() => setDeleteSetId(null)}
+          onConfirm={() => {
+            const id = deleteSetTarget.id;
+            setDeleteSetId(null);
+            deleteSet(id);
+          }}
         />
       ) : null}
 
