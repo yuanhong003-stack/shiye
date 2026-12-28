@@ -114,10 +114,66 @@ async function parsePdf(file: File, onProgress: ProgressFn): Promise<ParsedFile>
   }
 }
 
+const OPTION_LINE_START = /^[A-H][.．、]\s*/;
+
+/**
+ * Turn raw paragraph text (with \n for line breaks and \t for Word tab stops) into
+ * readable lines. Option labels separated by tabs or breaks are put on their own lines
+ * so extracted question banks keep "A. … B. … C. … D. …" readable for AI parsing.
+ */
+function normalizeParagraphText(raw: string): string[] {
+  const lines: string[] = [];
+  for (const rawLine of raw.replace(/\r/g, '').replace(/\u00a0/g, ' ').split('\n')) {
+    let current = '';
+    for (const segment of rawLine.split('\t')) {
+      const clean = segment.replace(/[ \t]+/g, ' ').trim();
+      if (!clean) continue;
+      if (current && OPTION_LINE_START.test(clean)) {
+        lines.push(current);
+        current = clean;
+      } else if (current) {
+        current += ` ${clean}`;
+      } else {
+        current = clean;
+      }
+    }
+    if (current) lines.push(current);
+  }
+  return lines;
+}
+
 function htmlToStructuredText(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const lines: string[] = [];
-  const inlineText = (node: Node | null): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  const inlineRaw = (node: Node): string => {
+    let out = '';
+    const walk = (n: Node) => {
+      if (n.nodeType === Node.TEXT_NODE) {
+        out += n.textContent ?? '';
+        return;
+      }
+      if (!(n instanceof HTMLElement)) {
+        n.childNodes.forEach(walk);
+        return;
+      }
+      const tag = n.tagName.toLowerCase();
+      if (tag === 'br') {
+        out += '\n';
+        return;
+      }
+      if (tag === 'tab') {
+        out += '\t';
+        return;
+      }
+      n.childNodes.forEach(walk);
+    };
+    walk(node);
+    return out;
+  };
+
+  const inlineText = (node: Node | null): string =>
+    node ? normalizeParagraphText(inlineRaw(node)).join(' ') : '';
 
   const visit = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) return;
@@ -148,16 +204,16 @@ function htmlToStructuredText(html: string): string {
       }
     }
     if (/^h[1-6]$/.test(tag)) {
-      const t = inlineText(node);
-      if (t) {
+      const parts = normalizeParagraphText(inlineRaw(node));
+      if (parts.length) {
         lines.push('');
-        lines.push(t);
+        lines.push(...parts);
       }
       return;
     }
     if (tag === 'p') {
-      const t = inlineText(node);
-      if (t) lines.push(t);
+      const parts = normalizeParagraphText(inlineRaw(node));
+      if (parts.length) lines.push(...parts);
       return;
     }
     if (tag === 'br') {
@@ -171,20 +227,113 @@ function htmlToStructuredText(html: string): string {
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+const WORD_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+/** Extract raw text from a WordprocessingML paragraph, keeping tabs and line breaks. */
+function collectWordParagraphRaw(p: Element): string {
+  let out = '';
+  const walk = (n: Node) => {
+    if (n.nodeType === Node.TEXT_NODE) return;
+    if (!(n instanceof Element)) {
+      n.childNodes.forEach(walk);
+      return;
+    }
+    if (n.namespaceURI === WORD_NS) {
+      if (n.localName === 't') {
+        out += n.textContent ?? '';
+        return;
+      }
+      if (n.localName === 'tab') {
+        out += '\t';
+        return;
+      }
+      if (n.localName === 'br' || n.localName === 'cr') {
+        out += '\n';
+        return;
+      }
+      if (n.localName === 'delText' || n.localName === 'instrText') return;
+    }
+    n.childNodes.forEach(walk);
+  };
+  walk(p);
+  return out;
+}
+
+/** Robust fallback: read word/document.xml directly when mammoth cannot handle a file. */
+async function extractDocxXmlText(arrayBuffer: ArrayBuffer): Promise<string> {
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  const entry = zip.file('word/document.xml');
+  if (!entry) throw new Error('这份 Word 文档里没有找到正文内容。');
+  const xml = await entry.async('string');
+  const xmlDoc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (xmlDoc.getElementsByTagName('parsererror').length) {
+    throw new Error('这份 Word 文档的正文无法读取。');
+  }
+  const blocks: string[] = [];
+
+  const visitBlocks = (container: Element) => {
+    for (const child of Array.from(container.children)) {
+      if (child.namespaceURI !== WORD_NS) continue;
+      const name = child.localName;
+      if (name === 'p') {
+        const lines = normalizeParagraphText(collectWordParagraphRaw(child));
+        if (lines.length) blocks.push(lines.join('\n'));
+      } else if (name === 'tbl') {
+        for (const row of Array.from(child.getElementsByTagNameNS(WORD_NS, 'tr'))) {
+          const cells = Array.from(row.children)
+            .filter((cell) => cell.namespaceURI === WORD_NS && cell.localName === 'tc')
+            .map((cell) => {
+              const cellLines: string[] = [];
+              for (const para of Array.from(cell.getElementsByTagNameNS(WORD_NS, 'p'))) {
+                const lines = normalizeParagraphText(collectWordParagraphRaw(para));
+                if (lines.length) cellLines.push(lines.join(' '));
+              }
+              return cellLines.join(' ').trim();
+            })
+            .filter(Boolean);
+          if (cells.length) blocks.push(cells.join(' | '));
+        }
+      } else if (name === 'sdt' || name === 'sdtContent' || name === 'customXml') {
+        visitBlocks(child);
+      }
+    }
+  };
+
+  const body = xmlDoc.getElementsByTagNameNS(WORD_NS, 'body')[0];
+  if (body) visitBlocks(body);
+  return blocks.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 async function parseDocx(file: File, onProgress: ProgressFn): Promise<ParsedFile> {
   onProgress('解析 Word 文档…', 0.2);
-  const mammoth = (await import('mammoth')).default;
   const arrayBuffer = await file.arrayBuffer();
+  let mammoth: (typeof import('mammoth'))['default'] | null = null;
   try {
-    const result = await mammoth.convertToHtml({ arrayBuffer });
-    const text = htmlToStructuredText(result.value);
-    if (text) return { text };
+    mammoth = (await import('mammoth')).default;
   } catch {
-    // fall through to raw text extraction
+    mammoth = null;
   }
-  onProgress('改用纯文本方式提取…', 0.6);
-  const fallback = await mammoth.extractRawText({ arrayBuffer });
-  return { text: fallback.value };
+  if (mammoth) {
+    try {
+      const result = await mammoth.convertToHtml({ arrayBuffer });
+      const text = htmlToStructuredText(result.value);
+      if (text) return { text };
+    } catch {
+      // fall through to raw text / XML extraction
+    }
+    onProgress('改用纯文本方式提取…', 0.5);
+    try {
+      const fallback = await mammoth.extractRawText({ arrayBuffer });
+      if (fallback.value.trim()) {
+        return { text: normalizeParagraphText(fallback.value).join('\n') };
+      }
+    } catch {
+      // fall through to direct XML extraction
+    }
+  }
+  onProgress('改用 Word 原始结构提取…', 0.75);
+  return { text: await extractDocxXmlText(arrayBuffer) };
 }
 
 async function parsePptx(file: File, onProgress: ProgressFn): Promise<ParsedFile> {

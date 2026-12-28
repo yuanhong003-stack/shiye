@@ -66,6 +66,79 @@ export function chunkText(input: string, maxChars = 4200): string[] {
   return chunks;
 }
 
+const QUESTION_LINE_START = /^\d{1,2}[ \t\u3000]+(?=\S)/;
+const SECTION_LINE_START =
+  /^(?:作业[一二三四五六七八九十]+|期末练习|单选题|多选题|判断题|填空题|简答题|程序设计题|第[一二三四五六七八九十]+[章节部分]|【)/;
+
+/**
+ * Split question-bank text into chunks along question boundaries.
+ * Keeps whole questions (stem + options + answer + explanation) together and bounds
+ * both character count and question count per chunk, so large banks don't produce
+ * truncated AI JSON or questions cut in half at chunk boundaries.
+ */
+export function chunkQuestionBank(input: string, maxChars = 2000, maxQuestions = 10): string[] {
+  const text = cleanText(input);
+  if (!text) return [];
+  const totalQuestions = text.split('\n').filter((line) => QUESTION_LINE_START.test(line.trim())).length;
+  if (text.length <= maxChars && totalQuestions <= maxQuestions) return [text];
+
+  const units: string[] = [];
+  let current: string[] = [];
+  let questionsInCurrent = 0;
+  const pushCurrent = () => {
+    const block = current.join('\n').trim();
+    if (block) units.push(block);
+    current = [];
+    questionsInCurrent = 0;
+  };
+
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (current.length) current.push('');
+      continue;
+    }
+    if (QUESTION_LINE_START.test(trimmed)) {
+      if (questionsInCurrent > 0) pushCurrent();
+      current.push(line);
+      questionsInCurrent = 1;
+      continue;
+    }
+    if (SECTION_LINE_START.test(trimmed) && questionsInCurrent > 0) {
+      pushCurrent();
+    }
+    current.push(line);
+  }
+  pushCurrent();
+
+  if (units.length <= 1) return chunkText(text, maxChars);
+
+  const chunks: string[] = [];
+  let chunk = '';
+  let chunkQuestions = 0;
+  const flush = () => {
+    const out = chunk.trim();
+    if (out) chunks.push(out);
+    chunk = '';
+    chunkQuestions = 0;
+  };
+  for (const unit of units) {
+    const unitQuestionLines = unit.split('\n').filter((line) => QUESTION_LINE_START.test(line.trim())).length;
+    if (unit.length > maxChars) {
+      flush();
+      for (const piece of chunkText(unit, maxChars)) chunks.push(piece);
+      continue;
+    }
+    if (chunk && (chunk.length + 1 + unit.length > maxChars || chunkQuestions + unitQuestionLines > maxQuestions)) {
+      flush();
+    }
+    chunk = chunk ? `${chunk}\n${unit}` : unit;
+    chunkQuestions += unitQuestionLines;
+  }
+  flush();
+  return chunks;
+}
+
 export function distributeCounts(
   counts: { mcq: number; judge: number; fill: number; short: number },
   parts: number

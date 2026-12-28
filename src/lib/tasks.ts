@@ -1,6 +1,6 @@
 import type { ApiSettings, GenerationOptions, KnowledgeNote, Question, SourceDoc } from '../types';
 import { AiError, callChat, isAbortError, parseJsonResponse } from './ai';
-import { chunkText, countTotal, distributeCounts, splitBatch } from './chunk';
+import { chunkQuestionBank, chunkText, countTotal, distributeCounts, splitBatch } from './chunk';
 import { dedupeNotes, dedupeQuestions, normalizeNotes, normalizeQuestions } from './normalize';
 import { buildGenerateMessages, buildNotesMessages, buildParseMessages, describeCounts } from './prompts';
 
@@ -61,7 +61,7 @@ export async function analyzeQuestionBank(
 ): Promise<QuestionsTaskResult> {
   const text = combineDocs(docs);
   if (!text) throw new Error('还没有可解析的资料，请先导入题库或粘贴文字。');
-  const chunks = chunkText(text, 2600);
+  const chunks = chunkQuestionBank(text, 2000, 10);
   if (!chunks.length) throw new Error('资料内容为空，无法解析。');
 
   const collected: Question[] = [];
